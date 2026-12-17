@@ -13,6 +13,10 @@ Patch a standard **Windows 7 SP1 x86** installation ISO so it can **install and 
 - **7-Zip** (`7z.exe`) installed for ISO extraction and WIM updates (no Administrator privileges required)
 - An unmodified **Windows 7 SP1 x86** ISO (`en_windows_7_with_sp1_x86.iso`)
 
+The CPUID loader patches currently accept the reviewed **6.1.7601.17514**
+`bootmgr.exe` payload and `winload.exe` only. Other loader hashes are rejected
+before CPUID edits; see [CPUID compatibility](CPUID-COMPATIBILITY.md).
+
 ## Usage
 
 ```
@@ -36,6 +40,7 @@ python patch_win7_486_nonacpi.py "path\to\en_windows_7_with_sp1_x86.iso" "path\t
 Windows 7 SP1 x86 requires a Pentium-class CPU (`CMPXCHG8B`, `RDTSC`, `CPUID`, `RDMSR`/`WRMSR`, `CR4`, `CMOVcc`), an ACPI-compliant BIOS, and at least 512 MB of RAM for Setup. `Win7on486` patches `boot.wim`, `install.wim`, `bootmgr`, `etfsboot.com`, and `sources\winsetup.dll` automatically:
 
 ### 1. i486 CPU Support (`x86_emu_486.py`, `pe_patcher.py`)
+- **CPUID before the kernel handler** (`cpuid_patcher.py`): Adds guarded queries to the three reviewed CPUID sites in each of `bootmgr.exe` and `winload.exe`. The helper tests whether EFLAGS.ID can change before executing CPUID, restores the caller's flags, and returns zero results when CPUID is unavailable. Native leaf 0 keeps the vendor with the maximum basic leaf capped at 1; native leaf 1 keeps the signature with only FPU advertised. Unsupported leaves return zeros. The kernel's CPUID `#UD` fallback reports an unspecified family-4 CPU with an unknown vendor and FPU only, without inventing an Intel DX4 identity. [Scope and validation](CPUID-COMPATIBILITY.md).
 - **`bootmgr` & `winload.exe`**: Decompresses `bootmgr`'s embedded LZNT1 `BMCI` payload via `ntdll!RtlDecompressBuffer`, replaces all `RDTSC` (`0F 31`) instructions in executable sections with `NOP NOP` (avoiding recursive `#UD` traps on real 486 CPUs that spam `H` down the screen), fixes `BlpTimeInitialize` to a 1 MHz fallback frequency, bypasses `ImgpValidateImageHash` (`0xc0000428`), updates both the inner `bootmgr.exe` and outer `MZ/PE` wrapper (`0x5BF0`) checksums, and recompresses via `ntdll!RtlCompressBuffer`.
 - **`ntoskrnl.exe` & `ntkrnlpa.exe`**:
   - Bypasses the `KiInitializeKernel` `CMPXCHG8B`/`RDTSC` check (`BugCheck 0x5D: UNSUPPORTED_PROCESSOR`).
@@ -73,3 +78,4 @@ Windows 7 SP1 x86 requires a Pentium-class CPU (`CMPXCHG8B`, `RDTSC`, `CPUID`, `
 - `pe_patcher.py` — PE32 section injector, checksum calculator, and binary patches (`ntoskrnl`, `winload`, `bootmgr`, `winsetup.dll`).
 - `nonacpi_patcher.py` — Minimal ACPI 1.0/AML table builder and non-ACPI patches for `winload.exe`, `halacpi.dll`, and `acpi.sys`.
 - `iso_builder.py` — Pure-Python ISO-9660 + Joliet + El Torito bootable ISO builder.
+

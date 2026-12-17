@@ -61,6 +61,7 @@ from pe_patcher import (
     patch_winsetup_ram_check,
     update_pe_checksum,
 )
+from cpuid_patcher import patch_pe_cpuid_for_486
 
 
 def find_7z(explicit: str | None = None) -> Path:
@@ -104,9 +105,9 @@ def run_7z(sevenz: Path, args: list[str], cwd: Path | None = None, allow_warn: b
 
 def patch_bootmgr_486(bootmgr_path: Path):
     """
-    Patch Windows 7 bootmgr for real i486 CPUs (without RDTSC):
+    Patch Windows 7 bootmgr for real i486 CPUs (without RDTSC/CPUID):
       1. Decompress the embedded LZNT1 BMCI bootmgr.exe image via ntdll!RtlDecompressBuffer.
-      2. Replace all RDTSC (0F 31) in bootmgr.exe with NOP NOP (90 90) and fix BlpTimeInitialize
+      2. Guard the reviewed CPUID sites, then replace RDTSC (0F 31) with NOP NOP and fix BlpTimeInitialize
          so BlpTimePerformanceFrequency is non-zero (1 MHz).
       3. Recompute bootmgr.exe PE CheckSum.
       4. Recompress via ntdll!RtlCompressBuffer(LZNT1) and update the BMCI header compressed size.
@@ -129,6 +130,7 @@ def patch_bootmgr_486(bootmgr_path: Path):
         raise RuntimeError(f"RtlDecompressBuffer failed on bootmgr: {st:#x}")
 
     bm_exe = bytearray(out_buf[:final_sz.value])
+    info_cpuid = patch_pe_cpuid_for_486(bm_exe)
     info = patch_pe_rdtsc_for_486(bm_exe)
     info_sig = patch_imgp_validate_image_hash(bm_exe)
     cs = update_pe_checksum(bm_exe)
@@ -179,7 +181,7 @@ def patch_bootmgr_486(bootmgr_path: Path):
 
     bootmgr_path.write_bytes(new_bm)
     print(
-        f"  + bootmgr patched (BMCI LZNT1): {info}, {info_sig}, "
+        f"  + bootmgr patched (BMCI LZNT1): {info_cpuid}, {info}, {info_sig}, "
         f"inner_cs={hex(cs)}, outer_cs={hex(outer_cs) if outer_cs is not None else None}, "
         f"size={len(raw)}->{len(new_bm)}"
     )
@@ -256,6 +258,7 @@ def patch_wim(wim_path: Path, sevenz: Path, scratch_dir: Path, label: str):
 
     # 2. Patch winload.exe (486 RDTSC + sig bypass + force PIC HAL + non-ACPI synthetic tables)
     wl_data = bytearray((src_sys32 / "winload.exe").read_bytes())
+    info_cpuid = patch_pe_cpuid_for_486(wl_data)
     info_rdtsc = patch_pe_rdtsc_for_486(wl_data)
     info_wlsig = patch_imgp_validate_image_hash(wl_data)
     info_pic = patch_winload_force_pic_hal(wl_data)
@@ -263,7 +266,7 @@ def patch_wim(wim_path: Path, sevenz: Path, scratch_dir: Path, label: str):
     wl_cs = update_pe_checksum(wl_data)
     wl_out = patched_cache / "winload.exe"
     wl_out.write_bytes(wl_data)
-    print(f"  + winload.exe patched: {info_rdtsc}, {info_wlsig}, {info_pic}, {info_noacpi}, checksum={hex(wl_cs)}")
+    print(f"  + winload.exe patched: {info_cpuid}, {info_rdtsc}, {info_wlsig}, {info_pic}, {info_noacpi}, checksum={hex(wl_cs)}")
 
     # 3. Patch halacpi.dll (non-ACPI PM Timer fallback)
     hal_out = patched_cache / "halacpi.dll"
@@ -549,3 +552,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

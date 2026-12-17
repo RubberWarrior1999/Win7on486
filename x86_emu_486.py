@@ -84,6 +84,41 @@ class Asm:
         return bytes(self.buf)
 
 
+def build_cpuid_486() -> bytes:
+    """Guarded CPUID callable for boot code, before KiTrap06 is installed.
+
+    EAX is the requested leaf. Return EAX/EBX/ECX/EDX; preserve EFLAGS and
+    ESI/EDI/EBP. A fixed EFLAGS.ID returns zeros without executing CPUID.
+    Keep native vendor/signature, cap basic leaves at 1 and expose only FPU.
+    """
+    a = Asm()
+    a.raw(bytes.fromhex("9c 56 57 55 89c5"))  # pushfd; push esi/edi/ebp; mov ebp,eax
+    a.raw(bytes.fromhex("83fd01"))           # cmp ebp,1 (unsigned)
+    a.jcc32(0x87, "zero")
+    # Toggle ID, read it back, and restore the original flags immediately.
+    a.raw(bytes.fromhex("9c 5e 89f7 81f700002000 57 9d 9c 5f 56 9d"))
+    a.raw(bytes.fromhex("31f7 f7c700002000"))
+    a.jcc32(0x84, "zero")
+    a.raw(bytes.fromhex("31c0 0fa2"))         # query maximum basic leaf and vendor
+    a.raw(bytes.fromhex("85ed"))
+    a.jcc32(0x85, "leaf1")
+    a.raw(bytes.fromhex("83f801"))
+    a.jcc32(0x86, "done")                   # native maximum 0 or 1
+    a.db(0xB8); a.dd(1)
+    a.jmp32("done")
+    a.label("leaf1")
+    a.raw(bytes.fromhex("85c0"))
+    a.jcc32(0x84, "zero")                   # leaf 1 is not implemented
+    a.db(0xB8); a.dd(1)
+    a.raw(bytes.fromhex("0fa2 31db 31c9 83e201"))
+    a.jmp32("done")
+    a.label("zero")
+    a.raw(bytes.fromhex("31c0 31db 31c9 31d2"))
+    a.label("done")
+    a.raw(bytes.fromhex("5d 5f 5e 9d c3"))
+    return a.finalize()
+
+
 def build_ud_emulator(fallback_rel_from_section_start: int) -> bytes:
     """
     Build position-independent #UD emulator machine code.
@@ -230,7 +265,7 @@ def build_ud_emulator(fallback_rel_from_section_start: int) -> bytes:
     a.jmp32("finish")
 
     # =========================================================================
-    # CPUID (0F A2) -> 486DX4 GenuineIntel, FPU only
+    # CPUID (0F A2) -> minimal family-4 fallback, unknown vendor, FPU only
     # =========================================================================
     a.label("do_cpuid")
     a.db(0x8B, 0x45, 0x2C)              # mov eax, [ebp+0x2C]
@@ -238,14 +273,14 @@ def build_ud_emulator(fallback_rel_from_section_start: int) -> bytes:
     a.jcc8(0x75, "cpuid_1")
     # leaf 0
     a.db(0xC7, 0x45, 0x2C); a.dd(1)             # EAX = 1
-    a.db(0xC7, 0x45, 0x20); a.dd(0x756E6547)    # EBX = "Genu"
-    a.db(0xC7, 0x45, 0x24); a.dd(0x49656E69)    # EDX = "ineI"
-    a.db(0xC7, 0x45, 0x28); a.dd(0x6C65746E)    # ECX = "ntel"
+    a.db(0xC7, 0x45, 0x20); a.dd(0)             # unknown vendor
+    a.db(0xC7, 0x45, 0x24); a.dd(0)
+    a.db(0xC7, 0x45, 0x28); a.dd(0)
     a.jmp32("finish")
     a.label("cpuid_1")
     a.db(0x83, 0xF8, 0x01)              # cmp eax, 1
     a.jcc8(0x75, "cpuid_zero")
-    a.db(0xC7, 0x45, 0x2C); a.dd(0x00000480)    # EAX = family 4 model 8
+    a.db(0xC7, 0x45, 0x2C); a.dd(0x00000400)    # EAX = family 4, unspecified model
     a.db(0xC7, 0x45, 0x20); a.dd(0)             # EBX = 0
     a.db(0xC7, 0x45, 0x28); a.dd(0)             # ECX = 0
     a.db(0xC7, 0x45, 0x24); a.dd(0x00000001)    # EDX = FPU
@@ -611,3 +646,4 @@ def build_ud_emulator(fallback_rel_from_section_start: int) -> bytes:
     a.db(0xC3)
 
     return a.finalize()
+
