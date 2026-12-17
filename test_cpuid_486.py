@@ -6,6 +6,7 @@ These tests do not claim a complete Windows boot or real-hardware validation.
 """
 
 import itertools
+import hashlib
 import struct
 import unittest
 from unittest.mock import patch
@@ -18,6 +19,8 @@ from unicorn.x86_const import (
 )
 
 import x86_emu_486 as emu
+import cpuid_patcher
+from pe_patcher import parse_pe_sections
 from cpuid_patcher import patch_pe_cpuid_for_486
 
 REGS = (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX,
@@ -130,6 +133,44 @@ class CpuidTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Unsupported CPUID loader image"):
             patch_pe_cpuid_for_486(data)
         self.assertEqual(bytes(data), before)
+
+    def test_bootmgr_keeps_certificate_metadata(self):
+        # A small PE fixture exercises the real section/detour writer without
+        # distributing Microsoft binaries. Losing this table made bootmgr
+        # fail with 0xc0000098 before loading the WIM in the boot regression.
+        data = bytearray(0x600)
+        data[:2] = b"MZ"
+        struct.pack_into("<I", data, 0x3C, 0x80)
+        data[0x80:0x84] = b"PE\x00\x00"
+        struct.pack_into("<HH", data, 0x84, 0x14C, 1)
+        struct.pack_into("<H", data, 0x94, 224)
+        opt = 0x98
+        struct.pack_into("<H", data, opt, 0x10B)
+        struct.pack_into("<II", data, opt + 32, 0x1000, 0x200)
+        struct.pack_into("<II", data, opt + 56, 0x2000, 0x200)
+        struct.pack_into("<I", data, opt + 92, 16)
+        data[0x178:0x180] = b".text\x00\x00\x00"
+        struct.pack_into("<IIII", data, 0x180, 0x400, 0x1000, 0x400, 0x200)
+        struct.pack_into("<I", data, 0x19C, 0x60000020)
+        sites = (0x1000, 0x1020, 0x1040)
+        for rva, sequence in zip(sites, cpuid_patcher._SEQUENCES):
+            off = rva - 0x1000 + 0x200
+            data[off:off + len(sequence)] = sequence
+        certificate = struct.pack("<IHH", 16, 0x200, 2) + b"CERTTEST"
+        data.extend(certificate)
+        struct.pack_into("<II", data, opt + 96 + 32, 0x600, len(certificate))
+        digest = hashlib.sha256(data).hexdigest()
+        with patch.dict(cpuid_patcher._IMAGES, {digest: ("bootmgr.exe", sites)}):
+            patch_pe_cpuid_for_486(data)
+        off, size = struct.unpack_from("<II", data, opt + 96 + 32)
+        self.assertEqual(size, len(certificate))
+        self.assertEqual(off % 8, 0)
+        self.assertEqual(off + size, len(data))
+        self.assertEqual(bytes(data[off:off + size]), certificate)
+        sections = parse_pe_sections(data)[4]
+        self.assertEqual(sections[-1]["name"], ".cpuid")
+        self.assertEqual(sections[-1]["chars"], 0x60000020)
+        self.assertLessEqual(sections[-1]["roff"] + sections[-1]["rsize"], off)
 
 
 if __name__ == "__main__":

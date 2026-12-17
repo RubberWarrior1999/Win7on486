@@ -43,7 +43,14 @@ def patch_pe_cpuid_for_486(data: bytearray) -> dict:
         )
     name, sites = _IMAGES[digest]
     candidate = bytearray(data)
-    _, _, section_align, _, sections = parse_pe_sections(candidate)
+    pe_off, _, section_align, _, sections = parse_pe_sections(candidate)
+    # bootmgr's boot library still needs its certificate-table metadata.
+    # The existing byte patches already change the signed image; retaining
+    # this blob does not make its Authenticode signature valid again.
+    security_entry = pe_off + 24 + 96 + 4 * 8
+    cert_off, cert_size = struct.unpack_from("<II", candidate, security_entry)
+    certificate = (bytes(candidate[cert_off:cert_off + cert_size])
+                   if name == "bootmgr.exe" and cert_off and cert_size else b"")
     last = max(sections, key=lambda s: s["vaddr"])
     section_rva = _align(last["vaddr"] + max(last["vsize"], last["rsize"]), section_align)
     a = Asm()
@@ -64,6 +71,11 @@ def patch_pe_cpuid_for_486(data: bytearray) -> dict:
     actual_rva, _ = add_pe_section(candidate, ".cpuid", payload, chars=0x60000020)
     if actual_rva != section_rva:
         raise RuntimeError("Unexpected CPUID section placement")
+    if certificate:
+        candidate.extend(b"\x00" * (-len(candidate) % 8))
+        cert_off = len(candidate)
+        candidate.extend(certificate)
+        struct.pack_into("<II", candidate, security_entry, cert_off, len(certificate))
     for site, off, original, entry_rva in entries:
         replacement = b"\xe9" + struct.pack("<i", entry_rva - (site + 5))
         candidate[off:off + len(original)] = replacement + b"\x90" * (len(original) - 5)

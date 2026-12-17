@@ -36,6 +36,13 @@ including the original stack-relative load. They use only relative branches
 and require no new base relocations. This policy applies to the patched loader
 queries; it does not intercept native CPUID elsewhere in the running system.
 
+The `bootmgr.exe` certificate-table blob is retained at an aligned end-of-file
+location, and its directory entry is updated after adding the section. Removing
+that metadata caused `0xc0000098` before WIM loading in the initial DX4 boot
+test; retaining it with the same CPUID helper allowed boot to reach the kernel.
+The existing binary edits change the signed image, so this does not restore a
+valid Authenticode signature.
+
 ## Kernel fallback
 
 For a CPUID instruction that reaches the existing kernel `#UD` backend:
@@ -70,6 +77,8 @@ native CPUID results are explicit hardware models:
 - 12 kernel dispatch cases at two load addresses: exact saved-frame results,
   untouched saved flags/other frame bytes, and preserved decoded next EIP.
 - Unknown-image rejection without modifying the input buffer.
+- A synthetic PE regression verifies that the bootmgr certificate blob and
+  directory entry survive section injection, without Microsoft test binaries.
 
 Local integration checks also executed 72 detour cases on the two pinned
 Microsoft loader images at two load addresses. They compared registers,
@@ -78,11 +87,13 @@ results, checked relocation overlap and incoming branch targets, and ran the
 remaining upstream loader patches. The Windows LZNT1 bootmgr round trip and
 both inner/outer PE checksums passed. Microsoft binaries are not included.
 
-These checks do not constitute a full ISO build, a Windows boot, kernel
-IRETD/segment-transition testing, or real-hardware validation of this
-integration. A fresh non-CPUID DX2 boot and a CPUID-capable DX4 regression boot
-remain to be verified with Win7on486's ISO. Earlier desktop evidence from the
-separate Windows 7/486 research used a different patch stack.
+A full ISO build has since passed WIM integrity and ISO readback checks. A fresh
+non-CPUID DX2 cold boot reached the Windows Setup language/time/keyboard dialog
+with its native CPUID indicator verified zero. The final native DX4 regression
+boot is in progress; the PR remains draft pending that result. Standalone
+instruction tests do not establish Windows IRETD/segment-transition behavior
+or physical-hardware support. Earlier desktop evidence from the separate
+Windows 7/486 research used a different patch stack.
 
 The ID guard and conservative fallback are adapted from the Windows 7/486
 research by [RubberWarrior1999](https://github.com/RubberWarrior1999/windows7-486),
