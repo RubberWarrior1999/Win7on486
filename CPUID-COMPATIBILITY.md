@@ -87,13 +87,15 @@ results, checked relocation overlap and incoming branch targets, and ran the
 remaining upstream loader patches. The Windows LZNT1 bootmgr round trip and
 both inner/outer PE checksums passed. Microsoft binaries are not included.
 
-A full ISO build has since passed WIM integrity and ISO readback checks. A fresh
-non-CPUID DX2 cold boot reached the Windows Setup language/time/keyboard dialog
-with its native CPUID indicator verified zero. The final native DX4 regression
-boot is in progress; the PR remains draft pending that result. Standalone
-instruction tests do not establish Windows IRETD/segment-transition behavior
-or physical-hardware support. Earlier desktop evidence from the separate
-Windows 7/486 research used a different patch stack.
+A full ISO build passed WIM integrity and ISO readback checks. Independent
+cold boots of that ISO reached the Windows Setup language/time/keyboard dialog
+on both non-CPUID DX2 and native-CPUID DX4. Read-only checks verified the native
+indicators and the loaded kernel hook/code. See [boot evidence](BOOT-TESTS.md)
+for the pinned emulator build, configurations, hashes, screenshots and limits.
+Standalone instruction tests do not establish every Windows segment/IRETD
+transition, and emulator boots do not establish physical-hardware support.
+Earlier installed-desktop evidence from the separate Windows 7/486 research
+used a different patch stack.
 
 The ID guard and conservative fallback are adapted from the Windows 7/486
 research by [RubberWarrior1999](https://github.com/RubberWarrior1999/windows7-486),

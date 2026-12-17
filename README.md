@@ -17,6 +17,9 @@ The CPUID loader patches currently accept the reviewed **6.1.7601.17514**
 `bootmgr.exe` payload and `winload.exe` only. Other loader hashes are rejected
 before CPUID edits; see [CPUID compatibility](CPUID-COMPATIBILITY.md).
 
+The CPUID integration was cold-boot tested to the Windows Setup dialog on
+DX2 without native CPUID and DX4 with native CPUID: [boot evidence](BOOT-TESTS.md).
+
 ## Usage
 
 ```

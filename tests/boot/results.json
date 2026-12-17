@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "generated_utc": "2026-12-17T16:55:51.235677+00:00",
+  "scope": "Independent cold boots to first Windows Setup dialog; no installation performed",
+  "upstream_base_commit": "a995fc79c62d6ec366b12b64788667882dce8540",
+  "code_fix_commit": "576c68f394ee6f862b650f62efdd9ed076e56709",
+  "emulator": {
+    "name": "86Box 6.0 build 9001, local UMC IDEfix build",
+    "sha256": "c0c07afc0a175bf6b192113b46d22e978c65362ececd9d3563ee83fe1d173af8",
+    "cpuid_gate_code_verified": true,
+    "native_cpuid_gate_modified": false
+  },
+  "iso": {
+    "sha256": "8ce48d017b14cee6d16e09fb5737e04d059458b634d40642c523989db3b7bdb2",
+    "full_cli_build": true,
+    "source_container_reconstructed": true,
+    "source_wims_and_loaders_verified": true,
+    "boot_and_install_wim_metadata_data_verification": "pass",
+    "readback_files": [
+      {
+        "path": "bootmgr",
+        "sha256": "9b6bfa9255d5dc1d4f2e2dce3142c29c5959984af43f5f87641df8b77755fea0",
+        "bytes": 402931,
+        "read_back_identical": true
+      },
+      {
+        "path": "boot/bcd",
+        "sha256": "b3357aa4b3fb0f1dc2a9acd5787d3be7a36d8494ac52b8d385699c376a76af90",
+        "bytes": 262144,
+        "read_back_identical": true
+      },
+      {
+        "path": "boot/etfsboot.com",
+        "sha256": "b6e7fe4690d41443120c122998862271adadfbf5330b0c3cdbfe6bf584f9f98d",
+        "bytes": 2048,
+        "read_back_identical": true
+      },
+      {
+        "path": "sources/boot.wim",
+        "sha256": "6514a032252373f2ed62e321af393aab1fa4aaaaff8b95e8a2f24520f73e0288",
+        "bytes": 116990889,
+        "read_back_identical": true
+      },
+      {
+        "path": "sources/install.wim",
+        "sha256": "689a2503e7c844026b9db2eb56d304da543d50f9cb6e3304395bb418f0984fb4",
+        "bytes": 2298628165,
+        "read_back_identical": true
+      },
+      {
+        "path": "sources/winsetup.dll",
+        "sha256": "68374b9b7b95c1c3e7ac8ba23e3f88902d0c29e5fe8c51e5153f38ac8c762c5d",
+        "bytes": 1795584,
+        "read_back_identical": true
+      }
+    ]
+  },
+  "tested_cpuid_sources": [
+    {
+      "path": "cpuid_patcher.py",
+      "sha256": "f969340f53f360da6b7036e512f98638b6afa6bebb8ca16dc647d0c203c44161"
+    },
+    {
+      "path": "x86_emu_486.py",
+      "sha256": "d07ea0a64968c75beda8c70b2cdc8ce6ffb1647abf91857623aa99f9da334126"
+    },
+    {
+      "path": "patch_win7_486_nonacpi.py",
+      "sha256": "82eddb703789d4f69ec495b6223ac1576e393c85dc48c7f1b11897cdbcb69f14"
+    }
+  ],
+  "instruction_validation": {
+    "helper_cases": 288,
+    "kernel_dispatch_cases": 12,
+    "loader_detour_cases": 72,
+    "public_unittest_methods": 4,
+    "bootmgr_certificate_metadata_regression": "pass"
+  },
+  "trials": [
+    {
+      "cpu": "i486dx2 66.67 MHz",
+      "status": "pass",
+      "endpoint": "Windows 7 Setup language/time/keyboard dialog",
+      "capture_saved_utc": "2026-12-17T16:43:11.193583+00:00",
+      "native_cpuid_gate": 0,
+      "guest_configuration": {
+        "cpu_family": "i486dx2",
+        "cpu_multi": "2",
+        "cpu_speed": "66666666",
+        "cpu_use_dynarec": "0",
+        "fpu_type": "internal",
+        "machine": "hot433a",
+        "mem_size": "262144",
+        "time_sync": "disabled"
+      },
+      "loaded_kernel_hook_matches": true,
+      "loaded_emulator_code_matches_except_tsc_counter": true,
+      "bugcheck_data_at_kernel_observation": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "screenshot": "dx2-setup.png",
+      "screenshot_sha256": "885dbb5315301a7251e3528736504e88feee9bb6e90d958dba33869063a434e3"
+    },
+    {
+      "cpu": "Intel DX4 100 MHz",
+      "status": "pass",
+      "endpoint": "Windows 7 Setup language/time/keyboard dialog",
+      "capture_saved_utc": "2026-12-17T16:53:23.916309+00:00",
+      "native_cpuid_gate": 1155,
+      "guest_configuration": {
+        "cpu_family": "idx4",
+        "cpu_multi": "3",
+        "cpu_speed": "100000000",
+        "cpu_use_dynarec": "0",
+        "fpu_type": "internal",
+        "machine": "hot433a",
+        "mem_size": "262144",
+        "time_sync": "disabled"
+      },
+      "loaded_kernel_hook_matches": true,
+      "loaded_emulator_code_matches_except_tsc_counter": true,
+      "bugcheck_data_at_kernel_observation": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "screenshot": "dx4-setup.png",
+      "screenshot_sha256": "79b3228d2102991d8e1ce373e684a1622376e38d73537cf03cf5965293fb8428"
+    }
+  ],
+  "limits": [
+    "Emulator boot-to-Setup only",
+    "No full installation or installed desktop test",
+    "No physical hardware claim",
+    "Timings are not benchmarks"
+  ]
+}
